@@ -1,132 +1,80 @@
-// Service Worker for Udayana Portal
-const CACHE_NAME = 'udayana-portal-v3';
-const APK_URL = 'https://example.com/udayana-portal.apk'; // Ganti dengan URL APK Anda
+// sw.js - Service Worker untuk DUKOPS
+const CACHE_NAME = 'dukops-v52';
 
-// Assets to cache
-const ASSETS_TO_CACHE = [
-  './',
-  './index.html',
-  './site.webmanifest',
-  './apple-touch-icon.png',
-  './favicon-32x32.png',
-  './favicon-16x16.png'
+const urlsToCache = [
+    'index.html',
+    'aktivasi.html',
+    'app.js',
+    'html2canvas.min.js',
+    'thankyou.html',
+    'js/indonesian-voice.js',
+    'js/report-sync.js',
+    'css/main.css',
+    'icons/favicon-96x96.png',
+    'icons/favicon.svg',
+    'site.webmanifest'
 ];
 
-// Install event
-self.addEventListener('install', (event) => {
-  console.log('[SW] Installing...');
-  
-  event.waitUntil(
-    caches.open(CACHE_NAME)
-      .then((cache) => {
-        console.log('[SW] Caching app shell');
-        return cache.addAll(ASSETS_TO_CACHE);
-      })
-      .then(() => {
-        console.log('[SW] Skip waiting');
-        return self.skipWaiting();
-      })
-  );
-});
-
-// Activate event
-self.addEventListener('activate', (event) => {
-  console.log('[SW] Activated');
-  
-  event.waitUntil(
-    caches.keys().then((cacheNames) => {
-      return Promise.all(
-        cacheNames.map((cacheName) => {
-          if (cacheName !== CACHE_NAME) {
-            console.log('[SW] Deleting old cache:', cacheName);
-            return caches.delete(cacheName);
-          }
-        })
-      );
-    }).then(() => self.clients.claim())
-  );
-});
-
-// Fetch event
-self.addEventListener('fetch', (event) => {
-  // Handle APK download
-  if (event.request.url.includes('udayana-portal.apk')) {
-    event.respondWith(
-      fetch(APK_URL).catch(() => {
-        return new Response('APK not available', {
-          status: 404,
-          headers: { 'Content-Type': 'text/plain' }
-        });
-      })
+self.addEventListener('install', event => {
+    event.waitUntil(
+        caches.open(CACHE_NAME)
+            .then(cache => cache.addAll(urlsToCache))
     );
-    return;
-  }
-  
-  // Network first strategy
-  event.respondWith(
-    fetch(event.request)
-      .then((response) => {
-        // Cache successful responses
-        if (response.status === 200) {
-          const responseClone = response.clone();
-          caches.open(CACHE_NAME).then((cache) => {
-            cache.put(event.request, responseClone);
-          });
+});
+
+self.addEventListener('activate', event => {
+    event.waitUntil(
+        caches.keys().then(cacheNames => Promise.all(
+            cacheNames.map(cacheName => cacheName.startsWith('dukops-') && cacheName !== CACHE_NAME ? caches.delete(cacheName) : Promise.resolve())
+        )).then(() => self.clients.claim())
+    );
+});
+
+self.addEventListener('message', event => {
+    if (event.data && event.data.type === 'SKIP_WAITING') self.skipWaiting();
+});
+
+self.addEventListener('fetch', event => {
+    const request = event.request;
+    const url = new URL(request.url);
+    if (url.origin !== self.location.origin || request.method !== 'GET') return;
+
+    // Try the network first for page navigations so users receive the latest
+    // index.html / aktivasi.html; fall back to the cached page when offline.
+    if (request.mode === 'navigate') {
+        event.respondWith((async () => {
+            try {
+                const response = await fetch(request);
+                if (response && response.ok) {
+                    const cache = await caches.open(CACHE_NAME);
+                    await cache.put(request, response.clone());
+                }
+                return response;
+            } catch (error) {
+                const cached = await caches.match(request) || await caches.match('index.html');
+                if (cached) return cached;
+                return new Response('Anda sedang offline. Hubungkan perangkat ke internet lalu coba lagi.', {
+                    status: 503,
+                    headers: { 'Content-Type': 'text/plain; charset=utf-8' }
+                });
+            }
+        })());
+        return;
+    }
+
+    // Cache-first for static assets, with a network fallback and cache update.
+    event.respondWith((async () => {
+        const cached = await caches.match(request);
+        if (cached) return cached;
+        try {
+            const response = await fetch(request);
+            if (response && response.ok) {
+                const cache = await caches.open(CACHE_NAME);
+                await cache.put(request, response.clone());
+            }
+            return response;
+        } catch (error) {
+            return new Response('', { status: 503, statusText: 'Service Unavailable' });
         }
-        return response;
-      })
-      .catch(() => {
-        // Fallback to cache
-        return caches.match(event.request)
-          .then((response) => {
-            if (response) {
-              return response;
-            }
-            
-            // Return offline page for HTML
-            if (event.request.headers.get('accept').includes('text/html')) {
-              return caches.match('./');
-            }
-            
-            // Return fallback image
-            if (event.request.destination === 'image') {
-              return new Response('', { status: 404 });
-            }
-            
-            return new Response('Udayana Portal - Mode Offline', {
-              status: 200,
-              headers: { 'Content-Type': 'text/plain' }
-            });
-          });
-      })
-  );
+    })());
 });
-
-// Message handler
-self.addEventListener('message', (event) => {
-  if (event.data === 'skipWaiting') {
-    self.skipWaiting();
-  }
-  if (event.data === 'clearCache') {
-    caches.keys().then(names => names.forEach(name => caches.delete(name)));
-  }
-});
-
-// Background sync for APK download
-self.addEventListener('sync', (event) => {
-  if (event.tag === 'download-apk') {
-    console.log('[SW] Background syncing APK download');
-    event.waitUntil(downloadAPK());
-  }
-});
-
-async function downloadAPK() {
-  try {
-    const response = await fetch(APK_URL);
-    const cache = await caches.open('apk-cache');
-    await cache.put(APK_URL, response.clone());
-    console.log('[SW] APK cached for offline');
-  } catch (error) {
-    console.error('[SW] Failed to cache APK:', error);
-  }
-}
