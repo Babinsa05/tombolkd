@@ -1,5 +1,7 @@
 // ================= KONFIGURASI AMAN =================
 const APP_CONFIG = {
+    appVersion: '2.1.0',
+
     // URL MAIN WEBHOOK (Script 1)
     googleAppsScriptWebhook: "https://script.google.com/macros/s/AKfycbw5yuRCJla7st-ZR2L77g9Idb29IwahI_fwuW1hhNNmvJGihDGUDbVHsmHmwcxZpA9cVQ/exec",
     
@@ -9,6 +11,9 @@ const APP_CONFIG = {
     allowedImageTypes: ['image/png', 'image/jpeg', 'image/webp'],
     maxImageSize: 10 * 1024 * 1024
 };
+
+const appVersionBadge = document.getElementById('appVersionBadge');
+if (appVersionBadge) appVersionBadge.textContent = `VERSI ${APP_CONFIG.appVersion}`;
 
 const TARGET_LAPORAN = 9;
 
