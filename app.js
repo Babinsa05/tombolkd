@@ -53,7 +53,7 @@ function safeLocalStorageSet(key, value) {
     }
 }
 
-function showNotification(message, type = 'info') {
+function showNotification(message, type = 'info', duration = 3000) {
     const toast = document.getElementById('win98Toast');
     if (toast) {
         toast.textContent = message;
@@ -64,7 +64,7 @@ function showNotification(message, type = 'info') {
         clearTimeout(toast._timer);
         toast._timer = setTimeout(() => {
             toast.classList.remove('show');
-        }, 3000);
+        }, duration);
         return;
     }
 
@@ -82,8 +82,22 @@ function showNotification(message, type = 'info') {
     fallback.style.fontWeight = '600';
     fallback.textContent = message;
     document.body.appendChild(fallback);
-    setTimeout(() => fallback.remove(), 3000);
+    setTimeout(() => fallback.remove(), duration);
 }
+
+const APP_UPDATE_NOTICE_KEY = 'dukopsAppUpdateNotice';
+function showAppUpdateNotice() {
+    try {
+        if (sessionStorage.getItem(APP_UPDATE_NOTICE_KEY) !== APP_CONFIG.appVersion) return;
+        sessionStorage.removeItem(APP_UPDATE_NOTICE_KEY);
+    } catch (error) {
+        return;
+    }
+
+    showNotification(`✅ Aplikasi telah diperbarui ke versi ${APP_CONFIG.appVersion}`, 'success', 5000);
+}
+
+document.addEventListener('DOMContentLoaded', showAppUpdateNotice);
 
 canvasPlaceholderImage.onload = function() {
     const canvas = document.getElementById('canvas');
@@ -1172,6 +1186,7 @@ if (!isFileProtocol && 'serviceWorker' in navigator) {
                 navigator.serviceWorker.addEventListener('controllerchange', function() {
                     if (refreshing) return;
                     refreshing = true;
+                    try { sessionStorage.setItem(APP_UPDATE_NOTICE_KEY, APP_CONFIG.appVersion); } catch (error) {}
                     window.location.reload();
                 });
             }
