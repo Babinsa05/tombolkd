@@ -91,16 +91,32 @@ function isStandaloneMode() { return window.matchMedia('(display-mode: standalon
 function updateInstallButtonState() {
     const btn = getInstallButton();
     if (!btn) return;
-    if (!isStandaloneMode() && deferredPrompt) {
+    if (isStandaloneMode()) {
+        btn.style.display = 'none';
+        return;
+    }
+    if (deferredPrompt) {
         btn.style.display = 'flex';
         btn.innerHTML = '<i class="fas fa-download"></i> Install App';
+        btn.removeAttribute('aria-label');
+        return;
+    }
+    if (isMobileDevice) {
+        btn.style.display = 'flex';
+        btn.innerHTML = '<i class="fas fa-circle-info"></i> Cara Install';
+        btn.setAttribute('aria-label', 'Petunjuk memasang aplikasi di perangkat ini');
         return;
     }
     btn.style.display = 'none';
 }
 
 let currentApp = null;
-let isMobileDevice = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
+function isIOSDevice() {
+    return /iPhone|iPad|iPod/i.test(navigator.userAgent)
+        || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+}
+let isMobileDevice = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent)
+    || isIOSDevice();
 const isAndroidDevice = /Android/i.test(navigator.userAgent);
 
 if (isAndroidDevice) { document.documentElement.classList.add('android-device'); }
@@ -450,7 +466,15 @@ function setupInstallPrompt() {
     });
     if (btn) {
         btn.addEventListener('click', async () => {
-            if (!deferredPrompt) return;
+            if (!deferredPrompt) {
+                showNotification(
+                    isIOSDevice()
+                        ? 'Di Safari, ketuk Bagikan lalu pilih “Tambahkan ke Layar Utama”.'
+                        : 'Buka menu browser ⋮ lalu pilih “Install app” atau “Tambahkan ke layar utama”.',
+                    'info'
+                );
+                return;
+            }
             deferredPrompt.prompt();
             const { outcome } = await deferredPrompt.userChoice;
             if (outcome === 'accepted') {
@@ -466,6 +490,8 @@ function setupInstallPrompt() {
     window.addEventListener('focus', updateInstallButtonState);
 }
 
+setupInstallPrompt();
+
 // ================= FUNGSI DUKOPS =================
 async function initializeApp() {
     try {
@@ -477,7 +503,6 @@ async function initializeApp() {
             if (tanggalEl) tanggalEl.value = '';
             updateDatePreview();
         } catch (e) {}
-        setupInstallPrompt();
         resetCanvas();
     } catch (error) { console.error("Init error:", error); }
 }
@@ -1127,28 +1152,43 @@ function showThankYouPopup(desaName, count) { }
 
 // ================= SERVICE WORKER =================
 const isFileProtocol = getIsFileProtocol();
+function activateWaitingServiceWorker(registration) {
+    if (registration.waiting && navigator.serviceWorker.controller) {
+        registration.waiting.postMessage({ type: 'SKIP_WAITING' });
+    }
+}
+
 if (!isFileProtocol && 'serviceWorker' in navigator) {
     window.addEventListener('load', function() {
         navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(function(registration) {
             if (registration.active) console.log('✅ Service Worker is active!');
+            if (navigator.serviceWorker.controller) {
+                let refreshing = false;
+                navigator.serviceWorker.addEventListener('controllerchange', function() {
+                    if (refreshing) return;
+                    refreshing = true;
+                    window.location.reload();
+                });
+            }
             const checkForUpdates = function() {
                 registration.update().catch(function(error) {
                     console.warn('❌ Service Worker update check failed:', error);
                 });
             };
-            checkForUpdates();
-            document.addEventListener('visibilitychange', function() {
-                if (document.visibilityState === 'visible') checkForUpdates();
-            });
             registration.addEventListener('updatefound', function() {
                 const newWorker = registration.installing;
                 if (newWorker) {
                     newWorker.addEventListener('statechange', function() {
                         if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
-                            console.log('✅ Pembaruan siap; akan aktif otomatis setelah aplikasi ditutup.');
+                            activateWaitingServiceWorker(registration);
                         }
                     });
                 }
+            });
+            activateWaitingServiceWorker(registration);
+            checkForUpdates();
+            document.addEventListener('visibilitychange', function() {
+                if (document.visibilityState === 'visible') checkForUpdates();
             });
         }).catch(function(error) { console.log('❌ SW registration failed:', error); });
     });

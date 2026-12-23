@@ -16,6 +16,7 @@ Sistem pelaporan digital untuk Babinsa Koramil 05 Sukasada. Aplikasi ini digunak
 - Upload laporan ke Google Drive
 - Tampilkan log file laporan terkirim per desa
 - Tampilan aplikasi versi PWA yang dapat diinstall
+- Service worker menyimpan aplikasi dan data wilayah agar dapat dibuka kembali saat offline
 - Menu absensi dan dashboard laporan pendukung
 - Tab **LAPORAN** yang menggabungkan aplikasi dokumentasi 9 foto dalam satu tampilan
 - Sinkronisasi lokal otomatis: setiap laporan DUKOPS yang dikirim masuk ke slot foto dan narasi sesuai tanggal, lalu tersimpan sebagai draf pada browser/perangkat yang sama
@@ -58,6 +59,16 @@ Lalu buka:
 ```text
 http://localhost:8000/
 ```
+
+## PWA dan GitHub Pages
+
+Aplikasi tersedia di [https://babinsa05.github.io/tombolkd/](https://babinsa05.github.io/tombolkd/) dan dipublikasikan otomatis dari folder root branch `main` melalui GitHub Pages.
+
+Gunakan tombol **Install App** bila browser menampilkan pilihan instalasi. Jika pilihan otomatis tidak tersedia di Android, gunakan menu browser **Install app** atau **Tambahkan ke layar utama**; di iPhone/iPad, buka menu Bagikan Safari lalu pilih **Tambahkan ke Layar Utama**. Proyek ini menyediakan PWA yang dapat dipasang dari browser, bukan file APK.
+
+Saat versi baru tersedia dan selesai diunduh, service worker mengaktifkannya lalu aplikasi memuat ulang otomatis tanpa konfirmasi. Pemeriksaan berlangsung saat aplikasi dibuka atau kembali aktif dengan koneksi internet. Simpan pekerjaan yang sedang diisi sebelum memperbarui karena halaman akan dimuat ulang.
+
+Setelah aplikasi berhasil dibuka saat online, halaman utama, stylesheet, skrip, ikon, dan data wilayah yang dipaketkan dapat dimuat kembali secara offline. Sinkronisasi laporan, Google Drive, kalender, dan halaman eksternal tetap memerlukan koneksi internet.
 
 ## Catatan penting
 
